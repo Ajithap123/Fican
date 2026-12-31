@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FitScan — Clothing Measurement Estimator</title>
+<style>
+  :root {
+    --bg: #0b0f16;
+    --panel: #131924;
+    --panel-2: #1a2232;
+    --border: #263246;
+    --text: #e8eef7;
+    --muted: #8b9bb5;
+    --accent: #38bdf8;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --purple: #c084fc;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.45; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 28px; border-bottom: 1px solid var(--border);
+    background: rgba(19, 25, 36, 0.92); backdrop-filter: blur(8px);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 34px; height: 34px; border-radius: 8px;
+    background: linear-gradient(135deg, #38bdf8, #22c55e);
+    display: grid; place-items: center;
+    font-family: var(--mono); font-weight: 800; color: #08111a; font-size: 13px;
+  }
+  h1 { font-size: 17px; margin: 0; }
+  .subtitle { font-size: 12px; color: var(--muted); }
+  .btn {
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s ease;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--accent); color: #fff; }
+  .btn-primary { background: #0ea5e9; border-color: var(--accent); color: #07131d; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent); color: #07131d; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  main { max-width: 1200px; margin: 0 auto; padding: 24px 28px 60px; }
+
+  .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .dropzone {
+    background: var(--panel); border: 2px dashed var(--border); border-radius: 12px;
+    padding: 18px; min-height: 220px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    cursor: pointer; position: relative; transition: border-color 0.15s, background 0.15s;
+  }
+  .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: #162030; }
+  .dropzone .tag {
+    position: absolute; top: 10px; left: 10px; font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.05em; padding: 3px 8px; border-radius: 5px;
+    background: rgba(11, 15, 22, 0.85); border: 1px solid var(--border); color: var(--accent);
+  }
+  .dropzone img.preview { max-width: 100%; max-height: 190px; border-radius: 8px; margin-bottom: 8px; object-fit: contain; }
+  .dropzone .hint { font-size: 13px; color: var(--muted); max-width: 280px; }
+  .dropzone .fname { font-family: var(--mono); font-size: 12px; color: var(--text); }
+
+  .controls {
+    margin-top: 16px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 20px;
+    display: grid; grid-template-columns: 1.2fr 1fr 1fr auto; gap: 16px; align-items: end;
+  }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .field input, .field select {
+    width: 100%; background: var(--panel-2); border: 1px solid var(--border);
+    color: var(--text); padding: 9px 12px; border-radius: 8px; font-size: 13px;
+    font-family: var(--mono);
+  }
+
+  .error-banner {
+    display: none; margin-top: 14px; padding: 12px 16px; border-radius: 10px;
+    background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.4);
+    color: #fca5a5; font-size: 13px;
+  }
+
+  .results { display: none; margin-top: 24px; }
+  .size-banner {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+  }
+  .kpi .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .kpi .v { font-family: var(--mono); font-size: 24px; font-weight: 700; margin-top: 4px; color: var(--accent); }
+  .kpi .v.green { color: var(--green); }
+
+  .layout { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .card-head {
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .tabs { display: flex; gap: 6px; }
+  .tab {
+    background: transparent; border: 1px solid transparent; color: var(--muted);
+    padding: 6px 11px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .tab.active { background: var(--panel-2); border-color: var(--border); color: var(--accent); }
+  .stage { padding: 14px; background: #080b10; display: flex; justify-content: center; }
+  .stage img { max-width: 100%; max-height: 540px; border-radius: 6px; }
+
+  .table-wrap { padding: 6px 0; }
+  .row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+  }
+  .row:last-child { border-bottom: none; }
+  .row .name { font-size: 13px; font-weight: 600; }
+  .row .sub { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+  .row .val { font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--text); text-align: right; }
+
+  @media (max-width: 900px) {
+    .upload-grid, .controls, .size-banner, .layout { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">FS</div>
+    <div>
+      <h1>FitScan — Clothing Measurement Estimator</h1>
+      <div class="subtitle">Front + Side Silhouette Calibration · Ramanujan Ellipse Sizing</div>
+    </div>
+  </div>
+  <button class="btn" id="sampleBtn">Load Sample Body</button>
+</header>
+
+<main>
+  <section class="upload-grid">
+    <div class="dropzone" id="frontZone">
+      <span class="tag">1 · Front Photo (A-Pose)</span>
+      <input type="file" id="frontInput" accept="image/*" hidden />
+      <img class="preview" id="frontPreview" hidden />
+      <div class="hint" id="frontHint">Drop a full-body front photo (arms slightly away from sides)</div>
+      <div class="fname" id="frontName"></div>
+    </div>
+    <div class="dropzone" id="sideZone">
+      <span class="tag">2 · Side Profile Photo</span>
+      <input type="file" id="sideInput" accept="image/*" hidden />
+      <img class="preview" id="sidePreview" hidden />
+      <div class="hint" id="sideHint">Drop a full-body side photo on a plain background</div>
+      <div class="fname" id="sideName"></div>
+    </div>
+  </section>
+
+  <section class="controls">
+    <div class="field">
+      <label for="heightInput">Your Height (cm)</label>
+      <input type="number" id="heightInput" min="120" max="230" step="0.5" value="175" />
+    </div>
+    <div class="field">
+      <label for="unitSelect">Display Units</label>
+      <select id="unitSelect">
+        <option value="cm">Centimeters (cm)</option>
+        <option value="in">Inches (in)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="fitSelect">Fit Preference</label>
+      <select id="fitSelect">
+        <option value="slim">Slim</option>
+        <option value="regular" selected>Regular</option>
+        <option value="relaxed">Relaxed</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" id="measureBtn" disabled>Estimate Measurements</button>
+  </section>
+
+  <div class="error-banner" id="errorBanner"></div>
+
+  <section class="results" id="resultsSection">
+    <div class="size-banner">
+      <div class="kpi"><div class="k">Recommended Top</div><div class="v green" id="kpiTop">—</div></div>
+      <div class="kpi"><div class="k">Recommended Bottom</div><div class="v green" id="kpiBottom">—</div></div>
+      <div class="kpi"><div class="k">Segmentation</div><div class="v" id="kpiBackend" style="font-size:17px;">—</div></div>
+      <div class="kpi"><div class="k">Latency</div><div class="v" id="kpiMs">—</div></div>
+    </div>
+
+    <div class="layout">
+      <div class="card">
+        <div class="card-head">
+          <div class="tabs">
+            <button class="tab active" data-view="combined">Annotated Pair</button>
+            <button class="tab" data-view="masks">Silhouette Masks</button>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn" id="dlPngBtn">PNG</button>
+            <button class="btn" id="dlJsonBtn">JSON</button>
+          </div>
+        </div>
+        <div class="stage"><img id="stageImg" alt="Measurement preview" /></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><strong>Estimated Tailor Measurements</strong></div>
+        <div class="table-wrap" id="metricsList"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  let frontFile = null;
+  let sideFile = null;
+  let lastResult = null;
+  let currentView = "combined";
+
+  const $ = (id) => document.getElementById(id);
+
+  function setFile(side, file) {
+    if (!file) return;
+    if (side === "front") frontFile = file;
+    else sideFile = file;
+    $(`${side}Preview`).src = URL.createObjectURL(file);
+    $(`${side}Preview`).hidden = false;
+    $(`${side}Hint`).hidden = true;
+    $(`${side}Name`).textContent = file.name;
+    $("measureBtn").disabled = !(frontFile && sideFile);
+  }
+
+  ["front", "side"].forEach((side) => {
+    const zone = $(`${side}Zone`);
+    const input = $(`${side}Input`);
+    zone.addEventListener("click", () => input.click());
+    input.addEventListener("change", (e) => setFile(side, e.target.files[0]));
+    zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("dragover"); });
+    zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+    zone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      zone.classList.remove("dragover");
+      setFile(side, e.dataTransfer.files[0]);
+    });
+  });
+
+  function showError(msg) {
+    $("errorBanner").textContent = msg;
+    $("errorBanner").style.display = "block";
+  }
+  function clearError() { $("errorBanner").style.display = "none"; }
+
+  function fmtVal(cm) {
+    if ($("unitSelect").value === "in") return `${(cm / 2.54).toFixed(1)} in`;
+    return `${cm.toFixed(1)} cm`;
+  }
+
+  function renderMetrics() {
+    if (!lastResult) return;
+    const m = lastResult.measurements;
+    const s = lastResult.slice_details;
+    const rows = [
+      ["Shoulder Width", "Linear front span", m.shoulder_cm],
+      ["Chest Circumference", `W ${fmtVal(s.chest_width_cm)} × D ${fmtVal(s.chest_depth_cm)}`, m.chest_cm],
+      ["Waist Circumference", `W ${fmtVal(s.waist_width_cm)} × D ${fmtVal(s.waist_depth_cm)}`, m.waist_cm],
+      ["Hip Circumference", `W ${fmtVal(s.hip_width_cm)} × D ${fmtVal(s.hip_depth_cm)}`, m.hip_cm],
+      ["Inseam Length", "Crotch fork to ankle", m.inseam_cm],
+      ["Torso Length", "Shoulder to hip", m.torso_cm],
+    ];
+    $("metricsList").innerHTML = rows
+      .map(
+        ([name, sub, cm]) => `
+        <div class="row">
+          <div><div class="name">${name}</div><div class="sub">${sub}</div></div>
+          <div class="val">${fmtVal(cm)}</div>
+        </div>`
+      )
+      .join("");
+  }
+
+  function renderResults(data) {
+    lastResult = data;
+    $("resultsSection").style.display = "block";
+    $("kpiTop").textContent = data.recommendations.top_size;
+    $("kpiBottom").textContent = data.recommendations.bottom_size;
+    $("kpiBackend").textContent = data.backend;
+    $("kpiMs").textContent = `${data.processing_ms} ms`;
+    $("stageImg").src = data.images[currentView];
+    renderMetrics();
+    $("resultsSection").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  $("unitSelect").addEventListener("change", renderMetrics);
+
+  document.querySelectorAll(".tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentView = btn.dataset.view;
+      if (lastResult) $("stageImg").src = lastResult.images[currentView];
+    });
+  });
+
+  $("sampleBtn").addEventListener("click", async () => {
+    clearError();
+    $("sampleBtn").disabled = true;
+    $("sampleBtn").textContent = "Measuring...";
+    try {
+      const q = new URLSearchParams({
+        height_cm: $("heightInput").value,
+        fit_preference: $("fitSelect").value,
+      });
+      const res = await fetch(`/api/sample?${q.toString()}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Sample measurement failed");
+      renderResults(data);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      $("sampleBtn").disabled = false;
+      $("sampleBtn").textContent = "Load Sample Body";
+    }
+  });
+
+  $("measureBtn").addEventListener("click", async () => {
+    if (!frontFile || !sideFile) return;
+    clearError();
+    $("measureBtn").disabled = true;
+    $("measureBtn").textContent = "Measuring...";
+    try {
+      const fd = new FormData();
+      fd.append("front", frontFile);
+      fd.append("side", sideFile);
+      fd.append("height_cm", $("heightInput").value);
+      fd.append("fit_preference", $("fitSelect").value);
+      const res = await fetch("/api/measure", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Measurement failed");
+      renderResults(data);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      $("measureBtn").disabled = false;
+      $("measureBtn").textContent = "Estimate Measurements";
+    }
+  });
+
+  $("dlPngBtn").addEventListener("click", () => {
+    if (!lastResult) return;
+    const a = document.createElement("a");
+    a.href = lastResult.images[currentView];
+    a.download = `fitscan_${currentView}.png`;
+    a.click();
+  });
+
+  $("dlJsonBtn").addEventListener("click", () => {
+    if (!lastResult) return;
+    const { images, ...report } = lastResult;
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "fitscan_measurements.json";
+    a.click();
+  });
+</script>
+</body>
+</html>
